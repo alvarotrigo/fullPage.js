@@ -1,5 +1,5 @@
 /*!
-* fullPage 4.0.41
+* fullPage 4.0.42
 * https://github.com/alvarotrigo/fullPage.js
 *
 * @license GPLv3 for open source use only
@@ -958,10 +958,12 @@
       numSlides: 0,
       slides: [],
       sections: [],
+      panels: [],
+      sectionsIncludingHidden: [],
       activeSection: null,
       scrollTrigger: null,
       isBeyondFullpage: false,
-      aboutToScrollToFullPage: false,
+      isAboutToScrollToFullPage: false,
       slideMoving: false,
       isResizing: false,
       isScrolling: false,
@@ -1036,7 +1038,7 @@
     }
 
     function internalEvents() {
-      EventEmitter.on(events.onDestroy, onDestroy$9);
+      EventEmitter.on(events.onDestroy, onDestroy$a);
     }
 
     function delegatedEvents(e) {
@@ -1046,10 +1048,11 @@
       });
     }
 
-    function onDestroy$9() {
+    function onDestroy$a() {
       ['click', 'touchstart'].forEach(function (eventName) {
         docRemoveEvent(eventName, delegatedEvents);
       });
+      windowRemoveEvent('focus', focusHandler);
     } // changing isWindowFocused to true on focus event
 
 
@@ -1572,11 +1575,15 @@
     //@ts-check
 
     var _g_animateScroll;
+
+    var g_animateScrollId;
+    EventEmitter.on(events.onDestroy, function () {
+      window.cancelAnimationFrame(g_animateScrollId);
+    });
     /**
     * Simulates the animated scrollTop of jQuery. Used when css3:false or scrollBar:true or autoScrolling:false
     * http://stackoverflow.com/a/16136789/1081396
     */
-
 
     function scrollTo(element, to, duration, callback) {
       var start = getScrolledPosition(element);
@@ -1613,7 +1620,7 @@
           }
 
           if (currentTime < duration) {
-            window.requestAnimationFrame(_g_animateScroll);
+            g_animateScrollId = window.requestAnimationFrame(_g_animateScroll);
           } else if (typeof callback !== 'undefined' && !isCallbackFired) {
             setScrolling(element, to);
             callback();
@@ -1631,7 +1638,7 @@
         }
       };
 
-      window.requestAnimationFrame(_g_animateScroll);
+      g_animateScrollId = window.requestAnimationFrame(_g_animateScroll);
     }
     /**
     * Getting the position of the element to scroll when using jQuery animations
@@ -2308,7 +2315,11 @@
 
       $(SECTION_SEL + ':not(' + ACTIVE_SEL + ')').forEach(function (section) {
         if (isSectionInViewport(section)) {
-          lazyLoadPanels(getPanelByElement(getState().sections, section));
+          var panel = getPanelByElement(getState().sections, section);
+
+          if (panel) {
+            lazyLoadPanels(panel);
+          }
         }
       });
     }
@@ -2485,7 +2496,7 @@
 
     var g_afterSectionLoadsId;
     var g_transitionLapseId;
-    EventEmitter.on(events.onDestroy, onDestroy$8);
+    EventEmitter.on(events.onDestroy, onDestroy$9);
     /**
     * Scrolls the site to the given element and scrolls to the slide if a callback is given.
     */
@@ -2587,7 +2598,7 @@
       activateMenuAndNav(v.anchorLink, v.sectionIndex);
     }
 
-    function onDestroy$8() {
+    function onDestroy$9() {
       clearTimeout(g_afterSectionLoadsId);
       clearTimeout(g_transitionLapseId);
     }
@@ -2910,7 +2921,7 @@
       EventEmitter.on(events.onSlideLeave, scrollOverflowHandler.onLeave);
       EventEmitter.on(events.afterSlideLoads, scrollOverflowHandler.afterLoad);
       EventEmitter.on(events.afterSectionLoads, scrollOverflowHandler.afterLoad);
-      EventEmitter.on(events.onDestroy, onDestroy$7);
+      EventEmitter.on(events.onDestroy, onDestroy$8);
       docAddEvent('keyup', scrollOverflowHandler.keyUpHandler);
     }
 
@@ -2921,9 +2932,12 @@
       }
     }
 
-    function onDestroy$7() {
+    function onDestroy$8() {
       EventEmitter.removeListener(events.onAfterRenderNoAnchor, afterRender);
       docRemoveEvent('keyup', scrollOverflowHandler.keyUpHandler);
+      getState().panels.forEach(function (panel) {
+        scrollOverflowHandler.unbindEvents(getSlideOrSection(panel.item));
+      });
     }
 
     var scrollOverflowHandler = {
@@ -3316,7 +3330,7 @@
       return 'right';
     }
 
-    function onDestroy$6() {
+    function onDestroy$7() {
       clearTimeout(g_afterSlideLoadsId);
     }
 
@@ -3460,6 +3474,20 @@
       return null;
     }
     /**
+     * The previously active section is now hidden and a new one becomes active.
+     * Removing the active class from the hidden one so there's only one active panel in the DOM.
+     */
+
+
+    function deactivateHiddenPanels(panels) {
+      panels.forEach(function (panel) {
+        if (!panel.isVisible) {
+          panel.isActive = false;
+          removeClass(panel.item, ACTIVE);
+        }
+      });
+    }
+    /**
      * When changes in the DOM take place there's a change 
      * the active section is now hidden or removed. 
      * fullPage.js will scroll to the closest section nearby.
@@ -3475,6 +3503,7 @@
         var newActiveSection = getNewActivePanel(g_prevActiveSectionIndex, state.sections);
 
         if (newActiveSection) {
+          deactivateHiddenPanels(state.sectionsIncludingHidden);
           state.activeSection = newActiveSection;
           state.activeSection.isActive = true;
           addClass(state.activeSection.item, ACTIVE);
@@ -3661,13 +3690,42 @@
       observer.observe(target, config);
       return observer;
     }
+    /**
+     * Checks whether the visible panels in the DOM are the same ones we have in the state.
+     * Compares membership and not order, as some extensions reorder the panels in the DOM.
+     */
+
+
+    function didPanelsChange(visible, panels) {
+      var storedItems = panels.map(function (panel) {
+        return panel.item;
+      });
+      return visible.length !== storedItems.length || visible.some(function (el) {
+        return storedItems.indexOf(el) === -1;
+      });
+    }
+
+    function getVisibleSections() {
+      return getVisible($(getOptions().sectionSelector, getContainer()));
+    }
+    /**
+     * Visible slides inside visible sections only, the same way updateStructuralState builds state.slides.
+     * Slides inside a hidden section are still "visible" on their own, as display is not inherited.
+     */
+
+
+    function getVisibleSlides() {
+      return getVisibleSections().reduce(function (acc, section) {
+        return acc.concat(getVisible($(getOptions().slideSelector, section)));
+      }, []);
+    }
 
     function didSlidesChange() {
-      return getVisible($(getOptions().slideSelector, getContainer())).length !== getState().numSlides;
+      return didPanelsChange(getVisibleSlides(), getState().slides);
     }
 
     function didSectionsChange() {
-      return getVisible($(getOptions().sectionSelector, getContainer())).length !== getState().numSections;
+      return didPanelsChange(getVisibleSections(), getState().sections);
     }
 
     function didSectionsOrSlidesChange() {
@@ -4055,15 +4113,9 @@
 
       if (isTouchDevice || isTouch) {
         // normalScrollElements requires it off #2691
-        if (getOptions().autoScrolling) {
-          $body.removeEventListener(pointers.touchmove, touchMoveHandler, {
-            passive: false
-          });
-          $body.removeEventListener(pointers.touchmove, preventBouncing, {
-            passive: false
-          });
-        }
-
+        $body.removeEventListener(pointers.touchmove, preventBouncing, {
+          passive: false
+        });
         var touchWrapper = getOptions().touchWrapper;
         touchWrapper.removeEventListener(pointers.touchstart, touchStartHandler);
         touchWrapper.removeEventListener(pointers.touchmove, touchMoveHandler, {
@@ -4365,13 +4417,14 @@
       docAddEvent('keydown', keydownHandler); //to prevent scrolling while zooming
 
       docAddEvent('keyup', keyUpHandler);
-      EventEmitter.on(events.onDestroy, onDestroy$5);
+      EventEmitter.on(events.onDestroy, onDestroy$6);
       EventEmitter.on(events.afterSlideLoads, onAfterSlideLoads);
       EventEmitter.on(events.afterSectionLoads, afterSectionLoads);
     }
 
-    function onDestroy$5() {
+    function onDestroy$6() {
       clearTimeout(g_keydownId);
+      windowRemoveEvent('blur', blurHandler);
       docRemoveEvent('keydown', keydownHandler);
       docRemoveEvent('keyup', keyUpHandler);
     } //Sliding with arrow keys, both, vertical and horizontal
@@ -4977,10 +5030,10 @@
         });
       }
 
-      EventEmitter.on(events.onDestroy, onDestroy$4);
+      EventEmitter.on(events.onDestroy, onDestroy$5);
     }
 
-    function onDestroy$4() {
+    function onDestroy$5() {
       ['mouseenter', 'touchstart', 'mouseleave', 'touchend'].forEach(function (eventName) {
         docRemoveEvent(eventName, onMouseEnterOrLeave, true); //true is required!
       });
@@ -5065,10 +5118,10 @@
       resizeHandler(); //when resizing the site, we adjust the heights of the sections, slimScroll...
 
       windowAddEvent('resize', resizeHandler);
-      EventEmitter.on(events.onDestroy, onDestroy$3);
+      EventEmitter.on(events.onDestroy, onDestroy$4);
     }
 
-    function onDestroy$3() {
+    function onDestroy$4() {
       clearTimeout(g_resizeId);
       clearTimeout(g_resizeMobileHandlerId);
       windowRemoveEvent('resize', resizeHandler);
@@ -5310,10 +5363,10 @@
       windowAddEvent('hashchange', hashChangeHandler); // Handle clicks on anchor links that point to elements within sections/slides
 
       docAddEvent('click', anchorLinkClickHandler);
-      EventEmitter.on(events.onDestroy, onDestroy$2);
+      EventEmitter.on(events.onDestroy, onDestroy$3);
     }
 
-    function onDestroy$2() {
+    function onDestroy$3() {
       windowRemoveEvent('hashchange', hashChangeHandler);
       docRemoveEvent('click', anchorLinkClickHandler);
     }
@@ -5402,11 +5455,16 @@
     }
 
     EventEmitter.on(events.bindEvents, bindEvents$4);
+    EventEmitter.on(events.onDestroy, onDestroy$2);
 
     function bindEvents$4() {
       docAddEvent('wheel', wheelDataHandler.registerEvent, getPassiveOptionsIfPossible());
       EventEmitter.on(events.scrollBeyondFullpage, scrollBeyondFullPage);
       EventEmitter.on(events.onKeyDown, onKeyDown);
+    }
+
+    function onDestroy$2() {
+      docRemoveEvent('wheel', wheelDataHandler.registerEvent, getPassiveOptionsIfPossible());
     }
 
     EventEmitter.on(events.bindEvents, bindEvents$3);
@@ -5654,6 +5712,7 @@
 
     function onDestroy() {
       windowRemoveEvent('scroll', scrollHandler);
+      doc.body.removeEventListener('scroll', scrollHandler);
     }
 
     function bindEvents$1() {
@@ -5683,7 +5742,7 @@
     EventEmitter.on(events.bindEvents, bindEvents);
 
     function bindEvents() {
-      EventEmitter.on(events.onDestroy, onDestroy$6);
+      EventEmitter.on(events.onDestroy, onDestroy$7);
       EventEmitter.on(events.landscapeScroll, function (params) {
         landscapeScroll(params.slides, params.destination);
       });
@@ -5784,7 +5843,7 @@
         });
       });
       var t = ["-"];
-      var n = "\x32\x30\x32\x36\x2d\x32\x2d\x34".split("-"),
+      var n = "\x32\x30\x32\x36\x2d\x31\x31\x2d\x32".split("-"),
           e = new Date(n[0], n[1], n[2]),
           r = ["se", "licen", "-", "v3", "l", "gp"];
 
@@ -6054,13 +6113,9 @@
           removeClass($body, className);
         }
       });
-
-      if (getOptions().scrollOverflow) {
-        getState().panels.forEach(function (panel) {
-          scrollOverflowHandler.destroyScrollable(panel);
-        });
-      } //removing added classes
-
+      getState().panels.forEach(function (panel) {
+        scrollOverflowHandler.destroyScrollable(panel);
+      }); //removing added classes
 
       getNodes(getState().panels).forEach(function (item) {
         removeClass(item, TABLE + ' ' + ACTIVE + ' ' + COMPLETELY + ' ' + IS_OVERFLOW + ' ' + LOADED);
@@ -6136,6 +6191,7 @@
       setMouseHijack(false);
       setKeyboardScrolling(false);
       addClass(getContainer(), DESTROYED);
+      document.removeEventListener('DOMContentLoaded', scrollToAnchor);
       EventEmitter.emit(events.onDestroy); //lets make a mess!
 
       if (all) {
@@ -6251,7 +6307,7 @@
       }; //public functions
 
 
-      FP.version = '4.0.41';
+      FP.version = '4.0.42';
       FP.test = Object.assign(FP.test, {
         top: '0px',
         translate3d: 'translate3d(0px, 0px, 0px)',
