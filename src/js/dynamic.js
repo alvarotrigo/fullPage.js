@@ -59,20 +59,33 @@ function createObserver(target, callback, config) {
  * Checks whether the visible panels in the DOM are the same ones we have in the state.
  * Compares membership and not order, as some extensions reorder the panels in the DOM.
  */
-function didPanelsChange(selector, panels){
-    var visible = utils.getVisible(utils.$(selector, getContainer()));
+function didPanelsChange(visible, panels){
     var storedItems = panels.map(function(panel){ return panel.item; });
 
     return visible.length !== storedItems.length ||
         visible.some(function(el){ return storedItems.indexOf(el) === -1; });
 }
 
+function getVisibleSections(){
+    return utils.getVisible(utils.$(getOptions().sectionSelector, getContainer()));
+}
+
+/**
+ * Visible slides inside visible sections only, the same way updateStructuralState builds state.slides.
+ * Slides inside a hidden section are still "visible" on their own, as display is not inherited.
+ */
+function getVisibleSlides(){
+    return getVisibleSections().reduce(function(acc, section){
+        return acc.concat(utils.getVisible(utils.$(getOptions().slideSelector, section)));
+    }, []);
+}
+
 function didSlidesChange(){
-    return didPanelsChange(getOptions().slideSelector, getState().slides);
+    return didPanelsChange(getVisibleSlides(), getState().slides);
 }
 
 function didSectionsChange(){
-    return didPanelsChange(getOptions().sectionSelector, getState().sections);
+    return didPanelsChange(getVisibleSections(), getState().sections);
 }
 
 function didSectionsOrSlidesChange(){
