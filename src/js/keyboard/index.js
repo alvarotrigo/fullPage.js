@@ -46,6 +46,7 @@ function bindEvents(){
 
 function onDestroy(){
     clearTimeout(g_keydownId);
+    utils.windowRemoveEvent('blur', blurHandler);
     utils.docRemoveEvent('keydown', keydownHandler);
     utils.docRemoveEvent('keyup', keyUpHandler);
 }

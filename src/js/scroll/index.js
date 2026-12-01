@@ -14,6 +14,7 @@ EventEmitter.on(events.onDestroy, onDestroy);
 
 function onDestroy(){
     utils.windowRemoveEvent('scroll', scrollHandler);
+    doc.body.removeEventListener('scroll', scrollHandler);
 }
 
 function bindEvents(){

@@ -57,6 +57,7 @@ export function destroy(all){
     setMouseHijack(false);
     setKeyboardScrolling(false);
     utils.addClass(getContainer(), DESTROYED);
+    document.removeEventListener('DOMContentLoaded', scrollToAnchor);
 
     EventEmitter.emit(events.onDestroy);
 

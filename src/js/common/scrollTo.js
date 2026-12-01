@@ -6,8 +6,15 @@ import { getOptions } from './options.js';
 import { SLIDES_WRAPPER } from './selectors.js';
 import { win } from './constants.js';
 import { $html } from './cache.js';
+import { EventEmitter } from './eventEmitter.js';
+import { events } from './events.js';
 
 var g_animateScroll;
+var g_animateScrollId;
+
+EventEmitter.on(events.onDestroy, function(){
+    window.cancelAnimationFrame(g_animateScrollId);
+});
 
 /**
 * Simulates the animated scrollTop of jQuery. Used when css3:false or scrollBar:true or autoScrolling:false
@@ -46,7 +53,7 @@ export function scrollTo(element, to, duration, callback) {
             }
 
             if(currentTime < duration) {
-                window.requestAnimationFrame(g_animateScroll);
+                g_animateScrollId = window.requestAnimationFrame(g_animateScroll);
             }else if(typeof callback !== 'undefined' && !isCallbackFired){
                 setScrolling(element, to);
                 callback();
@@ -60,7 +67,7 @@ export function scrollTo(element, to, duration, callback) {
         }
     };
 
-    window.requestAnimationFrame(g_animateScroll);
+    g_animateScrollId = window.requestAnimationFrame(g_animateScroll);
 }
 
 

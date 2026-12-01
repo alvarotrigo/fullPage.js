@@ -3,7 +3,7 @@ import { removeAnimation } from '../common/utilsFP.js';
 import { silentScroll } from '../common/silentScroll.js';
 import { $html, $htmlBody, $body } from '../common/cache.js';
 import { getState, resetState } from '../common/state.js';
-import { getOptions, getContainer, getInitialAnchorsInDom } from '../common/options.js';
+import { getContainer, getInitialAnchorsInDom } from '../common/options.js';
 import { getNodes } from '../common/item.js';
 import { 
     ENABLED,
@@ -86,11 +86,9 @@ export function destroyStructure(){
         }
     });
 
-    if(getOptions().scrollOverflow){
-        getState().panels.forEach(function(panel){
-            scrollOverflowHandler.destroyScrollable(panel);
-        });
-    }
+    getState().panels.forEach(function(panel){
+        scrollOverflowHandler.destroyScrollable(panel);
+    });
 
     //removing added classes
     getNodes(getState().panels).forEach(function(item){

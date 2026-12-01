@@ -30,6 +30,8 @@ function onDestroy(){
     ['click', 'touchstart'].forEach(function(eventName){
         utils.docRemoveEvent(eventName, delegatedEvents);
     });
+
+    utils.windowRemoveEvent('focus', focusHandler);
 }
 
 

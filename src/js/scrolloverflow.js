@@ -45,6 +45,10 @@ function afterRender(){
 function onDestroy(){
     EventEmitter.removeListener(events.onAfterRenderNoAnchor, afterRender);
     utils.docRemoveEvent('keyup', scrollOverflowHandler.keyUpHandler);
+
+    getState().panels.forEach(function(panel){
+        scrollOverflowHandler.unbindEvents(getSlideOrSection(panel.item));
+    });
 }
 
 export const scrollOverflowHandler = {

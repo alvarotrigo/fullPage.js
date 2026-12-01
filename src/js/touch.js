@@ -55,10 +55,7 @@ export function removeTouchHandler(){
     }
     if(isTouchDevice || isTouch){
         // normalScrollElements requires it off #2691
-        if(getOptions().autoScrolling){
-            $body.removeEventListener(pointers.touchmove, touchMoveHandler, {passive: false});
-            $body.removeEventListener(pointers.touchmove, preventBouncing, {passive: false});
-        }
+        $body.removeEventListener(pointers.touchmove, preventBouncing, {passive: false});
 
         var touchWrapper = getOptions().touchWrapper;
         touchWrapper.removeEventListener(pointers.touchstart, touchStartHandler);
