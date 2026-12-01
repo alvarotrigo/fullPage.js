@@ -99,6 +99,19 @@ function getPrevActivePanelIndex(activePanel){
 }
 
 /**
+ * The previously active section is now hidden and a new one becomes active.
+ * Removing the active class from the hidden one so there's only one active panel in the DOM.
+ */
+function deactivateHiddenPanels(panels){
+    panels.forEach(function(panel){
+        if(!panel.isVisible){
+            panel.isActive = false;
+            utils.removeClass(panel.item, ACTIVE);
+        }
+    });
+}
+
+/**
  * When changes in the DOM take place there's a change 
  * the active section is now hidden or removed. 
  * fullPage.js will scroll to the closest section nearby.
@@ -112,6 +125,7 @@ function scrollToNewActivePanel(){
     if(!activeSection && state.sections.length && !getState().isBeyondFullpage && g_prevActiveSectionIndex !== null){
         var newActiveSection = getNewActivePanel(g_prevActiveSectionIndex, state.sections);
         if(newActiveSection){
+            deactivateHiddenPanels(state.sectionsIncludingHidden);
             state.activeSection = newActiveSection;
             state.activeSection.isActive = true;
             utils.addClass(state.activeSection.item, ACTIVE);
