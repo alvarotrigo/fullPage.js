@@ -26,7 +26,10 @@ export function lazyLoadOthers(){
     //making sure to lazy load auto-height sections that are in the viewport
     utils.$(SECTION_SEL + ':not(' + ACTIVE_SEL + ')').forEach(function(section){
         if(isSectionInViewport(section)){
-            lazyLoadPanels(getPanelByElement(getState().sections, section));
+            var panel = getPanelByElement(getState().sections, section);
+            if(panel){
+                lazyLoadPanels(panel);
+            }
         }
     });
 }

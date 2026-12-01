@@ -55,12 +55,24 @@ function createObserver(target, callback, config) {
     return observer;
 }
 
+/**
+ * Checks whether the visible panels in the DOM are the same ones we have in the state.
+ * Compares membership and not order, as some extensions reorder the panels in the DOM.
+ */
+function didPanelsChange(selector, panels){
+    var visible = utils.getVisible(utils.$(selector, getContainer()));
+    var storedItems = panels.map(function(panel){ return panel.item; });
+
+    return visible.length !== storedItems.length ||
+        visible.some(function(el){ return storedItems.indexOf(el) === -1; });
+}
+
 function didSlidesChange(){
-    return utils.getVisible(utils.$(getOptions().slideSelector, getContainer())).length !== getState().numSlides;
+    return didPanelsChange(getOptions().slideSelector, getState().slides);
 }
 
 function didSectionsChange(){
-    return utils.getVisible(utils.$(getOptions().sectionSelector, getContainer())).length !== getState().numSections;
+    return didPanelsChange(getOptions().sectionSelector, getState().sections);
 }
 
 function didSectionsOrSlidesChange(){
