@@ -65,14 +65,21 @@ export function setOptionsFromDOM(){
         }
     }
 
-    //no tooltips option? Checking for them in the DOM attributes
-    if(!getOptions().navigationTooltips.length){
-        var tooltipsAttribute = '[data-tooltip]';
-        var tooltips = utils.$(getOptions().sectionSelector.split(',').join(tooltipsAttribute + ',') + tooltipsAttribute, container);
-        if(tooltips.length){
-            tooltips.forEach(function(item){
-                getOptions().navigationTooltips.push(utils.getAttr(item, 'data-tooltip').toString());
-            });
-        }
+    // data-tooltip is read per section in getSectionTooltip (#4759), not stored in navigationTooltips
+}
+
+/**
+* Gets the navigation tooltip for the section with the given index (among the visible sections).
+* When the `navigationTooltips` option is not provided, the tooltip is read from the
+* `data-tooltip` attribute of the section element itself, so hidden sections or sections
+* without the attribute can not shift the tooltips of the others.
+*/
+export function getSectionTooltip(index, item){
+    // `originals` is the options merged with the defaults: an omitted option is an empty array
+    if(!getOriginals().navigationTooltips.length){
+        var tooltip = item ? utils.getAttr(item, 'data-tooltip') : null;
+        return tooltip != null ? tooltip.toString() : '';
     }
+
+    return getOptions().navigationTooltips[index];
 }
