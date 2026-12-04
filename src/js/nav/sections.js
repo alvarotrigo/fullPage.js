@@ -65,7 +65,7 @@ export function addVerticalNavigation(){
             link = section.anchor;
         }
 
-        li += '<li><a href="#' + encodeURI(link) + '"><span class="fp-sr-only">' + getBulletLinkName(section.index(), 'Section', section.item) + '</span><span></span></a>';
+        li += '<li><a href="#' + encodeURI(link) + '"><span class="fp-sr-only">' + getBulletLinkName(section.index(), 'Section', section.item, link) + '</span><span></span></a>';
 
         // Only add tooltip if needed (defined by user)
         var tooltip = getSectionTooltip(section.index(), section.item);

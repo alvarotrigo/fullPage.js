@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <title>Bug #4759 - Navigation tooltips from data-tooltip - fullPage.js</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+
+    <link rel="stylesheet" type="text/css" href="../../../dist/fullpage.css" />
+    <style>
+        .section {
+            text-align:center;
+            font-size: 2em;
+        }
+        h1{
+            margin-top:0;
+            padding:0;
+        }
+
+        /* The "Team" section is hidden on small screens */
+        @media (max-width: 600px) { .team { display:none !important; } }
+
+        #info{
+            z-index: 999;
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            font: 13px monospace;
+            background: rgba(255,255,255,0.85);
+            padding: 8px;
+            max-width: 60%;
+        }
+        #info a{ display:block; }
+    </style>
+
+</head>
+<body>
+
+    <!--
+        Issue #4759: tooltips read from `data-tooltip` were collected into a compacted list
+        (sections without the attribute skipped, hidden sections included) and then read by
+        the index of the visible section, so dots showed the tooltip of another section.
+
+        Scenario "dom" (default): no `navigationTooltips` option, tooltips come from `data-tooltip`.
+          - Wider than 600px:   Intro, (none), Team, Pricing
+          - Narrower than 600px (on load or after resizing): Intro, (none), Pricing
+
+        Scenario "option" (?option): `navigationTooltips: ['A','B','C','D']` is passed.
+          The option wins over `data-tooltip` and is indexed by visible dot.
+          - Wider than 600px:   A, B, C, D
+          - Narrower than 600px: A, B, C
+
+        Scenario "none" (?none): no option and no `data-tooltip` -> no .fp-tooltip elements.
+
+        Scenario "slides" (?slides): the slides navigation labels (.fp-sr-only) must not
+        pick up the tooltips of the sections.
+
+        Scenario "anchors" (?anchors): anchors come from `data-anchor`. A dot without tooltip
+        is labelled (.fp-sr-only) with the anchor of its own section, the same one of its href.
+          - Wider than 600px:   Intro, b, c, Pricing
+          - Narrower than 600px: Intro, c, Pricing
+
+        Scenario "anchorsoption" (?anchorsoption): same, with `anchors: ['a','b','c','d']`
+        passed as an option and no `data-anchor` in the markup.
+    -->
+    <div id="info">
+        <a href="?">Scenario: data-tooltip</a>
+        <a href="?option">Scenario: navigationTooltips option</a>
+        <a href="?none">Scenario: no tooltips</a>
+        <a href="?slides">Scenario: slides navigation</a>
+        <a href="?anchors">Scenario: anchors from data-anchor</a>
+        <a href="?anchorsoption">Scenario: anchors option</a>
+        <div id="status"></div>
+    </div>
+
+    <div id="fullpage"></div>
+
+<script type="text/javascript" src="../../../dist/fullpage.js"></script>
+
+<script type="text/javascript">
+
+    var search = location.search;
+    var scenario = search.indexOf('anchorsoption') > -1 ? 'anchorsoption' :
+        search.indexOf('anchors') > -1 ? 'anchors' :
+        search.indexOf('option') > -1 ? 'option' :
+        search.indexOf('none') > -1 ? 'none' :
+        search.indexOf('slides') > -1 ? 'slides' : 'dom';
+
+    var domMarkup =
+        '<div class="section" data-tooltip="Intro" style="background:#f4a261"><h1>1. Intro</h1></div>' +
+        '<div class="section" style="background:#2a9d8f"><h1>2. No tooltip</h1></div>' +
+        '<div class="section team" data-tooltip="Team" style="background:#e9c46a"><h1>3. Team (hidden below 600px)</h1></div>' +
+        '<div class="section" data-tooltip="Pricing" style="background:#e76f51"><h1>4. Pricing</h1></div>';
+
+    var noneMarkup =
+        '<div class="section" style="background:#f4a261"><h1>1. Intro</h1></div>' +
+        '<div class="section" style="background:#2a9d8f"><h1>2. No tooltip</h1></div>' +
+        '<div class="section team" style="background:#e9c46a"><h1>3. Team (hidden below 600px)</h1></div>' +
+        '<div class="section" style="background:#e76f51"><h1>4. Pricing</h1></div>';
+
+    var slidesMarkup =
+        '<div class="section" data-tooltip="Intro" style="background:#f4a261">' +
+            '<div class="slide"><h1>1. Intro - slide 1</h1></div>' +
+            '<div class="slide" data-anchor="second"><h1>1. Intro - slide 2 (data-anchor="second")</h1></div>' +
+            '<div class="slide"><h1>1. Intro - slide 3</h1></div>' +
+        '</div>' +
+        '<div class="section" style="background:#2a9d8f"><h1>2. No tooltip</h1></div>' +
+        '<div class="section team" data-tooltip="Team" style="background:#e9c46a"><h1>3. Team (hidden below 600px)</h1></div>' +
+        '<div class="section" data-tooltip="Pricing" style="background:#e76f51"><h1>4. Pricing</h1></div>';
+
+    // `data-anchor` only in the "anchors" scenario: "anchorsoption" passes them as an option
+    var anchorsMarkup = [
+        '<div class="section" data-anchor="a" data-tooltip="Intro" style="background:#f4a261"><h1>1. Intro (a)</h1></div>',
+        '<div class="section team" data-anchor="b" style="background:#e9c46a"><h1>2. No tooltip (b, hidden below 600px)</h1></div>',
+        '<div class="section" data-anchor="c" style="background:#2a9d8f"><h1>3. No tooltip (c)</h1></div>',
+        '<div class="section" data-anchor="d" data-tooltip="Pricing" style="background:#e76f51"><h1>4. Pricing (d)</h1></div>'
+    ].join('');
+
+    if(scenario === 'anchorsoption'){
+        anchorsMarkup = anchorsMarkup.replace(/ data-anchor="[^"]*"/g, '');
+    }
+
+    document.getElementById('fullpage').innerHTML =
+        scenario === 'anchors' || scenario === 'anchorsoption' ? anchorsMarkup :
+        scenario === 'none' ? noneMarkup :
+        scenario === 'slides' ? slidesMarkup : domMarkup;
+
+    var options = {
+        navigation: true,
+        slidesNavigation: scenario === 'slides',
+
+        afterLoad: updateStatus,
+        afterResize: updateStatus,
+
+        // Get your license at https://alvarotrigo.com/fullPage/pricing/
+        licenseKey: 'YOUR LICENSE KEY HERE '
+    };
+
+    if(scenario === 'option'){
+        options.navigationTooltips = ['A', 'B', 'C', 'D'];
+    }
+
+    if(scenario === 'anchorsoption'){
+        options.anchors = ['a', 'b', 'c', 'd'];
+    }
+
+    new fullpage('#fullpage', options);
+
+    function updateStatus(){
+        var dots = document.querySelectorAll('#fp-nav li');
+        var tooltips = [].map.call(dots, function(li){
+            var tooltip = li.querySelector('.fp-tooltip');
+            return tooltip ? tooltip.textContent : '(none)';
+        });
+        var labels = [].map.call(dots, function(li){
+            return li.querySelector('.fp-sr-only').textContent;
+        });
+        var hrefs = [].map.call(dots, function(li){
+            return li.querySelector('a').getAttribute('href');
+        });
+
+        document.getElementById('status').innerHTML =
+            'scenario: ' + scenario + '<br>' +
+            'width: ' + window.innerWidth + '<br>' +
+            'tooltips: ' + tooltips.join(', ') + '<br>' +
+            'sr-only: ' + labels.join(', ') + '<br>' +
+            'href: ' + hrefs.join(', ');
+    }
+    updateStatus();
+    window.addEventListener('resize', function(){ setTimeout(updateStatus, 600); });
+
+    </script>
+
+</body>
+</html>
