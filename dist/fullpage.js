@@ -1282,19 +1282,24 @@
             getOptions().anchors.push(getAttr(item, 'data-anchor').toString());
           });
         }
-      } //no tooltips option? Checking for them in the DOM attributes
+      } // data-tooltip is read per section in getSectionTooltip (#4759), not stored in navigationTooltips
 
+    }
+    /**
+    * Gets the navigation tooltip for the section with the given index (among the visible sections).
+    * When the `navigationTooltips` option is not provided, the tooltip is read from the
+    * `data-tooltip` attribute of the section element itself, so hidden sections or sections
+    * without the attribute can not shift the tooltips of the others.
+    */
 
-      if (!getOptions().navigationTooltips.length) {
-        var tooltipsAttribute = '[data-tooltip]';
-        var tooltips = $(getOptions().sectionSelector.split(',').join(tooltipsAttribute + ',') + tooltipsAttribute, container);
-
-        if (tooltips.length) {
-          tooltips.forEach(function (item) {
-            getOptions().navigationTooltips.push(getAttr(item, 'data-tooltip').toString());
-          });
-        }
+    function getSectionTooltip(index, item) {
+      // `originals` is the options merged with the defaults: an omitted option is an empty array
+      if (!getOriginals().navigationTooltips.length) {
+        var tooltip = item ? getAttr(item, 'data-tooltip') : null;
+        return tooltip != null ? tooltip.toString() : '';
       }
+
+      return getOptions().navigationTooltips[index];
     }
 
     var plainItem = function plainItem(panel) {
@@ -1978,11 +1983,13 @@
 
     /**
     * Gets the name for screen readers for a section/slide navigation bullet.
+    * `anchor` is the one used for the href of the bullet, if any.
     */
 
-    function getBulletLinkName(i, defaultName, item) {
-      var anchor = defaultName === 'Section' ? getOptions().anchors[i] : getAttr(item, 'data-anchor');
-      return encodeURI(getOptions().navigationTooltips[i] || anchor || defaultName + ' ' + (i + 1));
+    function getBulletLinkName(i, defaultName, item, anchor) {
+      // navigation tooltips only apply to sections
+      var tooltip = defaultName === 'Section' ? getSectionTooltip(i, item) : '';
+      return encodeURI(tooltip || anchor || defaultName + ' ' + (i + 1));
     }
 
     function slideBulletHandler(e) {
@@ -2030,7 +2037,7 @@
 
       for (var i = 0; i < numSlides; i++) {
         var slide = $(SLIDE_SEL, sectionElem)[i];
-        appendTo(createElementFromHTML('<li><a href="#"><span class="fp-sr-only">' + getBulletLinkName(i, 'Slide', slide) + '</span><span></span></a></li>'), $('ul', nav)[0]);
+        appendTo(createElementFromHTML('<li><a href="#"><span class="fp-sr-only">' + getBulletLinkName(i, 'Slide', slide, getAttr(slide, 'data-anchor')) + '</span><span></span></a></li>'), $('ul', nav)[0]);
       } //centering it
 
 
@@ -2390,9 +2397,9 @@
           link = section.anchor;
         }
 
-        li += '<li><a href="#' + encodeURI(link) + '"><span class="fp-sr-only">' + getBulletLinkName(section.index(), 'Section') + '</span><span></span></a>'; // Only add tooltip if needed (defined by user)
+        li += '<li><a href="#' + encodeURI(link) + '"><span class="fp-sr-only">' + getBulletLinkName(section.index(), 'Section', section.item, link) + '</span><span></span></a>'; // Only add tooltip if needed (defined by user)
 
-        var tooltip = getOptions().navigationTooltips[section.index()];
+        var tooltip = getSectionTooltip(section.index(), section.item);
 
         if (typeof tooltip !== 'undefined' && tooltip !== '') {
           li += '<div class="' + SECTION_NAV_TOOLTIP + ' fp-' + getOptions().navigationPosition + '">' + tooltip + '</div>';
@@ -5843,7 +5850,7 @@
         });
       });
       var t = ["-"];
-      var n = "\x32\x30\x32\x36\x2d\x31\x31\x2d\x32".split("-"),
+      var n = "\x32\x30\x32\x36\x2d\x31\x31\x2d\x34".split("-"),
           e = new Date(n[0], n[1], n[2]),
           r = ["se", "licen", "-", "v3", "l", "gp"];
 
